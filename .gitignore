@@ -1,0 +1,7 @@
+.env
+.ddos-mode
+.ddos-mode.tmp
+.data/
+dist/
+*.log
+node_modules/

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Driftpanel · Gymnasiearbete</title>
+  <script src="/panel.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Driftpanel</h1>
+    <p>gymnasiearbete.site</p>
+    <p id="connection" role="status" hidden>Ingen kontakt med proxyn.</p>
+  </header>
+  <main>
+    <fieldset>
+      <legend>Backend</legend>
+      <p><strong id="health">—</strong> · <span id="latency">Väntar på hälsokontroll</span></p>
+      <p id="response-times">Svarstider för besökstrafik · Väntar på data</p>
+      <p><small id="response-time-window"></small></p>
+    </fieldset>
+
+    <fieldset>
+      <legend>DDoS</legend>
+      <p>Status <strong id="ddos-state">—</strong></p>
+      <p>Aktiverar trafikgränser, javascript checks, captcha och geolocation</p>
+      <p>godkända requests: <strong id="ddos-approved">—</strong><br>
+        blockerade requests: <strong id="ddos-blocked">—</strong></p>
+      <form method="post" action="/ddos/enable">
+        <button id="ddos-enable" type="submit">Slå på</button>
+        <button id="ddos-disable" type="submit" formaction="/ddos/disable">Slå av</button>
+      </form>
+      <details open>
+        <summary>Observationsläge för trafikspikar</summary>
+        <p id="ddos-observation">Väntar på första trafikmätningen.</p>
+        <p>Två femsekundersmätningar i rad vid eller över tröskeln loggar en trafikspik. Tre mätningar i rad under halva tröskeln återställer observationen. Du styr DDoS-läget med knapparna.</p>
+        <ul id="ddos-observation-events"><li>Inga händelser sedan start.</li></ul>
+      </details>
+      <p><button id="fake-ddos" type="button">fake ddos</button></p>
+      <div id="simulation" hidden>
+        <p id="simulation-status" role="status"></p>
+        <p>Simulerade anrop <strong id="simulation-total">0</strong></p>
+        <svg viewBox="0 0 480 105" width="100%" height="105" preserveAspectRatio="none"
+             role="img" aria-label="Simulerad trafik per sekund">
+          <path d="M 0 5 V 100 H 480" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
+          <path id="simulation-line" fill="none" stroke="#a35c00" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+        </svg>
+      </div>
+      <details>
+        <summary>Konfigurera geolocation</summary>
+        <p id="geo-status">Läser in inställningarna.</p>
+        <form method="post" action="/ddos/geolocation">
+          <fieldset id="geo-form" disabled>
+            <legend>Landsfilter i DDoS-läge</legend>
+            <p><label>Regel
+              <select name="mode" id="geo-mode">
+                <option value="off">Av</option>
+                <option value="allow">Tillåt bara länderna i listan</option>
+                <option value="block">Blockera länderna i listan</option>
+              </select>
+            </label></p>
+            <p><label>Landskoder <input name="countries" id="geo-countries" placeholder="SE, NO, DK" maxlength="2048"></label></p>
+            <p><label><input name="allowUnknown" id="geo-unknown" type="checkbox" checked> Tillåt anrop utan känt land</label></p>
+            <button type="submit">Spara landsfilter</button>
+          </fieldset>
+        </form>
+      </details>
+    </fieldset>
+
+    <fieldset>
+      <legend>Trafik</legend>
+      <p><label>Trafikhistorik
+        <select id="traffic-period">
+          <option value="10m">Senaste 10 minuterna</option>
+          <option value="1h">Senaste timmen</option>
+          <option value="24h">Senaste dygnet</option>
+          <option value="7d">Senaste veckan</option>
+        </select>
+      </label></p>
+      <p id="history-storage" role="status" hidden>Trafikhistoriken kunde inte sparas eller läsas från disk.</p>
+      <p>Pågående anrop <strong id="active">—</strong></p>
+      <p>Räknare sedan start</p>
+      <ul>
+        <li>Publika anrop <strong id="requests">—</strong></li>
+        <li>Sidvisningar <strong id="pageViews">—</strong></li>
+        <li>Stoppade av trafikgränser <strong id="limited">—</strong></li>
+        <li>Backendfel <strong id="errors">—</strong></li>
+      </ul>
+      <figure>
+        <svg viewBox="0 0 480 105" width="100%" height="105" preserveAspectRatio="none"
+             role="img" aria-label="Alla publika anrop. Samma värden finns i tabellen nedan.">
+          <path d="M 0 5 V 100 H 480" fill="none" stroke="currentColor" stroke-opacity="0.4" vector-effect="non-scaling-stroke"/>
+          <path id="request-line" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <figcaption id="traffic-range">Samlar in trafikdata.</figcaption>
+      </figure>
+      <p id="history-summary">Samlar in trafikdata.</p>
+      <details>
+        <summary>Visa trafikhistoriken som tabell</summary>
+        <table>
+          <caption id="history-caption">Anrop per 5 sekunder</caption>
+          <thead>
+            <tr>
+              <th scope="col">Intervallslut</th><th scope="col">Anrop</th><th scope="col">Visningar</th>
+              <th scope="col">Begränsade</th><th scope="col">Backendfel</th>
+            </tr>
+          </thead>
+          <tbody id="history"></tbody>
+        </table>
+      </details>
+    </fieldset>
+
+    <fieldset>
+      <legend>AI och crawlers</legend>
+      <ul>
+        <li>AI-anrop <strong id="aiRequests">—</strong></li>
+        <li>Övriga kända crawlers <strong id="crawlerRequests">—</strong></li>
+      </ul>
+      <figure>
+        <svg viewBox="0 0 480 105" width="100%" height="105" preserveAspectRatio="none"
+             role="img" aria-label="Anrop från kända botnamn över tid.">
+          <path d="M 0 5 V 100 H 480" fill="none" stroke="currentColor" stroke-opacity="0.4" vector-effect="non-scaling-stroke"/>
+          <path id="crawler-line" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+          <path id="ai-request-line" fill="none" stroke="#a35c00" stroke-width="2" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <figcaption>
+          Streckad linje för AI, hel linje för övriga crawlers.
+          <br><span id="bot-range">Samlar in trafikdata.</span>
+        </figcaption>
+      </figure>
+      <p>Identifieras via anropets User-Agent. Klienten kan dölja eller förfalska det fältet.</p>
+      <ul id="bot-activity"><li>Inga kända botnamn sedan start.</li></ul>
+    </fieldset>
+
+    <fieldset>
+      <legend>Besökskarta</legend>
+      <figure>
+        <svg viewBox="0 0 360 180" width="100%" height="180" role="img" aria-label="Sidvisningar per land. Länderna listas nedan.">
+          <image href="/world.svg" width="360" height="180"/>
+          <g id="map-points"></g>
+        </svg>
+        <figcaption id="location-summary">Samlar in sidvisningar.</figcaption>
+      </figure>
+      <details>
+        <summary>Visa länder och antal sidvisningar</summary>
+        <ul id="location-list"><li>Inga länder registrerade.</li></ul>
+      </details>
+      <p><small>Ungefärligt land utifrån IP-adress. Kartdata från Natural Earth. IP-data från <a href="https://db-ip.com/">DB-IP</a>.</small></p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Backendhändelser</legend>
+      <ul id="events"><li>Väntar på hälsokontroll.</li></ul>
+    </fieldset>
+  </main>
+  <hr>
+  <footer>
+    <p><span id="uptime">Drifttid · —</span><br><span id="updated">Senaste uppdatering · —</span></p>
+  </footer>
+</body>
+</html>
