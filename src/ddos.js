@@ -111,7 +111,7 @@ ${widget}
     reply(res, status, body, {
       'content-type': 'text/html; charset=utf-8',
       'content-security-policy': `default-src 'none'; script-src 'self'${thirdParty}; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`,
-      'referrer-policy': 'no-referrer',
+      'referrer-policy': 'same-origin',
       'retry-after': '5'
     });
   }

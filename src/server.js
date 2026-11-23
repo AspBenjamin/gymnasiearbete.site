@@ -1,5 +1,4 @@
 import http from 'node:http';
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { isIP } from 'node:net';
 import { createCaptchaLab } from './captcha-lab.js';
@@ -16,7 +15,6 @@ const loopback = '127.0.0.1';
 const publicHost = prod ? 'gymnasiearbete.site' : 'localhost';
 const panelHost = prod ? 'panel.gymnasiearbete.site' : 'panel.localhost';
 const captchaHost = prod ? 'captcha.gymnasiearbete.site' : 'captcha.localhost';
-const panelUser = process.env.PANEL_USER;
 const panelPassword = process.env.PANEL_PASSWORD;
 
 function setting(name, fallback, maximum) {
@@ -59,18 +57,10 @@ const ddos = createDdosMode(prod);
 const captchaLab = createCaptchaLab();
 const siteLogin = createSiteLogin(process.env.SITE_PASSWORD, prod);
 
-if (Boolean(panelUser) !== Boolean(panelPassword) || panelUser?.includes(':') ||
-    (prod && (!panelUser || panelPassword?.length < 20))) {
-  throw new Error('Set PANEL_USER (without a colon) and PANEL_PASSWORD (20+ characters in production)');
+if (prod && (panelPassword?.length ?? 0) < 12) {
+  throw new Error('Set PANEL_PASSWORD (12+ characters in production)');
 }
-
-const digest = value => createHash('sha256').update(value).digest();
-const panelSecret = panelUser && digest(`${panelUser}:${panelPassword}`);
-function authorized(header) {
-  if (!panelSecret) return true;
-  const encoded = /^Basic ([A-Za-z0-9+/]+={0,2})$/i.exec(header ?? '')?.[1];
-  return Boolean(encoded && timingSafeEqual(digest(Buffer.from(encoded, 'base64')), panelSecret));
-}
+const panelLogin = panelPassword ? createSiteLogin(panelPassword, prod, 'PANEL_PASSWORD') : null;
 
 const upstreamUrl = process.env.UPSTREAM_URL;
 if (prod && !upstreamUrl && process.env.DEMO_BACKEND !== 'on') {
@@ -100,7 +90,6 @@ const demo = upstreamUrl ? null : http.createServer((req, res) => {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gymnasiearbete Reverse Proxy</title>
 <h1>Gymnasiearbete Reverse Proxy</h1>
-<p>Du har nått den inbyggda demobackenden via proxyn.</p>
 <p><a href="${panelUrl}/">Driftpanel</a></p>
 <p><a href="${captchaUrl}/">Testa CAPTCHA</a></p>
 </html>`, { 'content-type': 'text/html; charset=utf-8' });
@@ -120,7 +109,7 @@ const monitor = createMonitor(target, healthPath, setting('DDOS_OBSERVE_RATE', 1
 
 const panelHeaders = {
   'content-security-policy': "default-src 'none'; script-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
-  'referrer-policy': 'no-referrer'
+  'referrer-policy': 'same-origin'
 };
 
 async function updateDdos(req, res, path, proto) {
@@ -147,15 +136,20 @@ async function updateDdos(req, res, path, proto) {
   }
 }
 
-function panel(req, res, path, proto) {
+function serveLogin(login, req, res, context) {
+  void login.handle(req, res, context).catch(() => {
+    if (!res.destroyed && !res.headersSent) reply(res, 400, 'Login interrupted\n', { connection: 'close' });
+  });
+}
+
+function panel(req, res, { path, proto, ip }) {
   const read = req.method === 'GET' || req.method === 'HEAD';
   if (read && path === '/healthz') {
     return reply(res, monitor.ready ? 200 : 503, monitor.ready ? 'ok\n' : 'unavailable\n');
   }
-  if (!authorized(req.headers.authorization)) {
-    return reply(res, 401, 'Authentication required\n', {
-      'www-authenticate': 'Basic realm="Gymnasiearbete panel", charset="UTF-8"'
-    });
+  if (panelLogin && (path === loginPath || !panelLogin.hasSession(req, ip))) {
+    if (path === '/api/status') return reply(res, 401, 'Authentication required\n');
+    return serveLogin(panelLogin, req, res, { path, proto, ip });
   }
   if (req.method === 'POST' && ['/ddos/enable', '/ddos/disable', '/ddos/geolocation'].includes(path)) {
     return void updateDdos(req, res, path, proto);
@@ -230,7 +224,7 @@ const server = http.createServer({
   if (isPanel) {
     const status = panelTraffic.admit(ip, res);
     if (status) return limited(res, status, false);
-    return panel(req, res, path, proto);
+    return panel(req, res, { path, proto, ip });
   }
   if (isCaptcha) {
     const status = captchaTraffic.admit(ip, res);
@@ -254,10 +248,7 @@ const server = http.createServer({
     return limited(res, status);
   }
   if (path === loginPath || !siteLogin.hasSession(req, ip)) {
-    void siteLogin.handle(req, res, { ip, path, proto }).catch(() => {
-      if (!res.destroyed && !res.headersSent) reply(res, 400, 'Login interrupted\n', { connection: 'close' });
-    });
-    return;
+    return serveLogin(siteLogin, req, res, { ip, path, proto });
   }
   if (ddos.enabled) ddos.recordApproved();
   proxy(req, res, {

@@ -11,7 +11,7 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
 const formHeaders = {
   'content-type': 'text/html; charset=utf-8',
   'content-security-policy': "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-  'referrer-policy': 'no-referrer'
+  'referrer-policy': 'same-origin'
 };
 
 function page(res, path, status, message, retryAfter) {
@@ -31,9 +31,9 @@ ${form}
 </html>`, { ...formHeaders, ...(retryAfter ? { 'retry-after': String(retryAfter) } : {}) });
 }
 
-export function createSiteLogin(password, prod) {
+export function createSiteLogin(password, prod, passwordSetting = 'SITE_PASSWORD') {
   if (!password || Buffer.byteLength(password) > 1024) {
-    throw new Error('Set SITE_PASSWORD to a nonempty password of at most 1024 bytes');
+    throw new Error(`Set ${passwordSetting} to a nonempty password of at most 1024 bytes`);
   }
   const secret = randomBytes(32);
   const digest = value => createHmac('sha256', secret).update(value).digest();

@@ -46,7 +46,7 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
 const headers = {
   'content-type': 'text/html; charset=utf-8',
   'content-security-policy': "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-  'referrer-policy': 'no-referrer'
+  'referrer-policy': 'same-origin'
 };
 
 function page(res, status, title, content) {
