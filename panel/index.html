@@ -23,7 +23,8 @@
     <fieldset>
       <legend>DDoS</legend>
       <p>Status <strong id="ddos-state">—</strong></p>
-      <p>Aktiverar trafikgränser, javascript checks, captcha och geolocation</p>
+      <p>Grundgränserna gäller alltid. DDoS-läget lägger till striktare gränser,
+        besökskontroll med JavaScript och CAPTCHA samt ett valfritt landsfilter.</p>
       <p>godkända requests: <strong id="ddos-approved">—</strong><br>
         blockerade requests: <strong id="ddos-blocked">—</strong></p>
       <form method="post" action="/ddos/enable">
@@ -36,7 +37,7 @@
         <p>Två femsekundersmätningar i rad vid eller över tröskeln loggar en trafikspik. Tre mätningar i rad under halva tröskeln återställer observationen. Du styr DDoS-läget med knapparna.</p>
         <ul id="ddos-observation-events"><li>Inga händelser sedan start.</li></ul>
       </details>
-      <p><button id="fake-ddos" type="button">fake ddos</button></p>
+      <p><button id="fake-ddos" type="button">Simulera trafikspik</button></p>
       <div id="simulation" hidden>
         <p id="simulation-status" role="status"></p>
         <p>Simulerade anrop <strong id="simulation-total">0</strong></p>
@@ -67,19 +68,20 @@
       </details>
     </fieldset>
 
+    <p><label>Statistikperiod
+      <select id="traffic-period">
+        <option value="all" selected>All historik</option>
+        <option value="10m">Senaste 10 minuterna</option>
+        <option value="1h">Senaste timmen</option>
+        <option value="24h">Senaste dygnet</option>
+        <option value="7d">Senaste veckan</option>
+      </select>
+    </label></p>
     <fieldset>
       <legend>Trafik</legend>
-      <p><label>Trafikhistorik
-        <select id="traffic-period">
-          <option value="10m">Senaste 10 minuterna</option>
-          <option value="1h">Senaste timmen</option>
-          <option value="24h">Senaste dygnet</option>
-          <option value="7d">Senaste veckan</option>
-        </select>
-      </label></p>
       <p id="history-storage" role="status" hidden>Trafikhistoriken kunde inte sparas eller läsas från disk.</p>
       <p>Pågående anrop <strong id="active">—</strong></p>
-      <p>Räknare sedan start</p>
+      <p>Räknare för vald period</p>
       <ul>
         <li>Publika anrop <strong id="requests">—</strong></li>
         <li>Sidvisningar <strong id="pageViews">—</strong></li>
@@ -103,6 +105,7 @@
             <tr>
               <th scope="col">Intervallslut</th><th scope="col">Anrop</th><th scope="col">Visningar</th>
               <th scope="col">Begränsade</th><th scope="col">Backendfel</th>
+              <th scope="col">AI</th><th scope="col">Övriga crawlers</th>
             </tr>
           </thead>
           <tbody id="history"></tbody>
@@ -129,6 +132,7 @@
         </figcaption>
       </figure>
       <p>Identifieras via anropets User-Agent. Klienten kan dölja eller förfalska det fältet.</p>
+      <p>Anrop per bot sedan omstart</p>
       <ul id="bot-activity"><li>Inga kända botnamn sedan start.</li></ul>
     </fieldset>
 
@@ -145,7 +149,6 @@
         <summary>Visa länder och antal sidvisningar</summary>
         <ul id="location-list"><li>Inga länder registrerade.</li></ul>
       </details>
-      <p><small>Ungefärligt land utifrån IP-adress. Kartdata från Natural Earth. IP-data från <a href="https://db-ip.com/">DB-IP</a>.</small></p>
     </fieldset>
 
     <fieldset>

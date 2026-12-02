@@ -43,6 +43,7 @@ export function trafficGuard({ rate, burst, globalRate, globalBurst, maxActive, 
       refill(client, now);
       if (client.tokens < 1) return 429;
 
+      // Ett godkänt anrop drar en token från både klientens och det gemensamma saldot.
       client.tokens--;
       globalBucket.tokens--;
       client.active++;

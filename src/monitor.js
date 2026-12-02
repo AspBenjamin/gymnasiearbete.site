@@ -66,6 +66,7 @@ export function createMonitor(target, healthPath, observationRate) {
   const probeTimer = setInterval(probe, 10_000).unref();
   function sampleTraffic(onlyChanged = false) {
     if (onlyChanged && Object.keys(totals).every(key => totals[key] === previous[key])) return;
+    // Spara det som hänt sedan förra mätningen så att grafen visar trafik per intervall.
     const sample = {
       time: Date.now(),
       requests: totals.requests - previous.requests,

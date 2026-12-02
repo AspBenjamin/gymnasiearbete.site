@@ -14,7 +14,7 @@ export function sameOrigin(req, proto) {
   return URL.canParse(url) && req.headers.origin === new URL(url).origin;
 }
 
-export async function readForm(req, res) {
+export async function readForm(req, res, maxBytes = 4096) {
   if (req.headers['content-type']?.split(';', 1)[0] !== 'application/x-www-form-urlencoded') {
     reply(res, 415, 'Expected form data\n', { connection: 'close' });
     return null;
@@ -23,7 +23,7 @@ export async function readForm(req, res) {
   let received = 0;
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     received += chunk.length;
-    if (received > 4096) {
+    if (received > maxBytes) {
       reply(res, 413, 'Form too large\n', { connection: 'close' });
       return null;
     }

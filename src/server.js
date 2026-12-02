@@ -80,6 +80,7 @@ const assets = new Map(await Promise.all([
 ])));
 const challengeScript = await readFile(new URL('./challenge.js', import.meta.url));
 
+// Testsidan kör på en egen port så att anropen fortfarande går genom proxyn.
 const demo = upstreamUrl ? null : http.createServer((req, res) => {
   if (req.url === '/healthz') return reply(res, 200, 'ok\n');
   if (req.method !== 'GET' && req.method !== 'HEAD') return reply(res, 405, 'Method not allowed\n');

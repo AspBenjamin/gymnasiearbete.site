@@ -9,6 +9,7 @@ const hopHeaders = new Set([
 ]);
 
 function endToEnd(headers) {
+  // Connection kan ange fler huvuden som bara gäller den här anslutningen.
   const connectionHeaders = new Set(headers.connection?.toLowerCase().split(',').map(name => name.trim()));
   return Object.fromEntries(Object.entries(headers).filter(([name]) =>
     !hopHeaders.has(name) && !connectionHeaders.has(name)
@@ -32,6 +33,7 @@ export function proxy(req, res, { target, ip, proto, maxBody, timeoutMs, totals,
   }
 
   const headers = endToEnd(req.headers);
+  // Rensa klientens vidarebefordringshuvuden innan proxyn sätter sina egna.
   for (const name of Object.keys(headers)) {
     if (name.startsWith('x-forwarded-') || name === 'forwarded' ||
         name === 'x-real-ip' || name === 'cf-connecting-ip') delete headers[name];
@@ -58,6 +60,7 @@ export function proxy(req, res, { target, ip, proto, maxBody, timeoutMs, totals,
   let upstreamResponse;
   const upload = new Transform({
     transform(chunk, _encoding, callback) {
+      // Räkna byte under uppladdningen, även när längden saknas i anropet.
       received += chunk.length;
       if (received > maxBody) {
         callback(new Error('Request body too large'));

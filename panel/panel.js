@@ -9,7 +9,13 @@ const svgNamespace = 'http://www.w3.org/2000/svg';
 let geoFormLoaded = false;
 let refreshTimer;
 let refreshId = 0;
-const intervals = { 1000: 'sekund', 5000: '5 sekunder', 30000: '30 sekunder', 600000: '10 minuter', 3600000: 'timme' };
+const intervals = {
+  1000: 'sekund', 5000: '5 sekunder', 30000: '30 sekunder', 300000: '5 minuter',
+  600000: '10 minuter', 1800000: '30 minuter', 3600000: 'timme', 86400000: 'dygn'
+};
+const intervalLabel = ms => intervals[ms] ??
+  (ms >= 86_400_000 ? `${number.format(ms / 86_400_000)} dygn` : `${number.format(ms / 3_600_000)} timmar`);
+const historyFields = ['requests', 'pageViews', 'limited', 'errors', 'aiRequests', 'crawlerRequests'];
 
 function renderGraph(history, intervalMs, windowMs, series, { rangeId, windowEnd } = {}) {
   const end = windowEnd ?? history.at(-1)?.time;
@@ -31,7 +37,7 @@ function renderGraph(history, intervalMs, windowMs, series, { rangeId, windowEnd
   if (rangeId) {
     const format = windowMs >= 86_400_000 ? dateTime : clock;
     byId(rangeId).textContent = history.length
-      ? `${format.format(end - windowMs)}–${format.format(end)} · Skala 0–${number.format(max)} per ${intervals[intervalMs]}`
+      ? `${format.format(end - windowMs)}–${format.format(end)} · Skala 0–${number.format(max)} per ${intervalLabel(intervalMs)}`
       : 'Samlar in trafikdata.';
   }
 }
@@ -39,25 +45,26 @@ function renderGraph(history, intervalMs, windowMs, series, { rangeId, windowEnd
 function renderHistory(history, intervalMs, windowMs) {
   const peak = Math.max(0, ...history.map(sample => sample.requests));
   const limited = history.reduce((sum, sample) => sum + sample.limited, 0);
-  const interval = intervals[intervalMs];
+  const interval = intervalLabel(intervalMs);
   const format = windowMs >= 86_400_000 ? dateTime : clock;
   byId('history-caption').textContent = `Anrop per ${interval}`;
   byId('history-summary').textContent = history.length
     ? `Som mest ${number.format(peak)} anrop per ${interval} och totalt ${number.format(limited)} begränsade anrop under perioden.`
     : 'Samlar in trafikdata.';
+  for (const key of historyFields) {
+    byId(key).textContent = number.format(history.reduce((sum, sample) => sum + sample[key], 0));
+  }
   const rows = history.slice().reverse().map(sample => {
     const row = document.createElement('tr');
     row.insertCell().textContent = format.format(sample.time);
-    row.insertCell().textContent = number.format(sample.requests);
-    row.insertCell().textContent = number.format(sample.pageViews);
-    row.insertCell().textContent = number.format(sample.limited);
-    row.insertCell().textContent = number.format(sample.errors);
+    for (const key of historyFields) row.insertCell().textContent = number.format(sample[key]);
     return row;
   });
   byId('history').replaceChildren(...rows);
 }
 
 function simulateDdos() {
+  // Simuleringen ritar exempeldata direkt i panelen.
   const requestsPerSecond = [4, 12, 30, 75, 170, 380, 740, 1050, 1150, 880,
     960, 690, 540, 330, 150, 75, 30, 15, 8, 4];
   const samples = [];
@@ -163,7 +170,7 @@ function renderDdosObservation({ rate, threshold, elevated, events }) {
 }
 
 function render(data) {
-  const { health, totals, active, started, history, events, intervalMs, windowMs, windowEnd, storageError,
+  const { health, active, started, history, events, intervalMs, windowMs, windowEnd, storageError,
     aiActivity, crawlerActivity, locations, unknownLocation, locationDatabase, ddos, responseTimes, ddosObservation } = data;
   byId('health').textContent = stateLabel[health.state];
   const latency = byId('latency');
@@ -175,7 +182,6 @@ function render(data) {
     latency.textContent = `HTTP ${health.status} · ${health.latencyMs} ms`;
   }
   renderResponseTimes(responseTimes);
-  for (const [key, value] of Object.entries(totals)) byId(key).textContent = number.format(value);
   byId('active').textContent = number.format(active);
   byId('history-storage').hidden = !storageError;
   renderGraph(history, intervalMs, windowMs, [['request-line', 'requests']], { rangeId: 'traffic-range', windowEnd });
